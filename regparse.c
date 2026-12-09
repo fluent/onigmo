@@ -1515,22 +1515,27 @@ node_new_str_raw_char(UChar c)
   return node_new_str_raw(p, p + 1);
 }
 
-static Node*
-str_node_split_last_char(StrNode* sn, OnigEncoding enc)
+/* Moves the last character of sn into a new node that is stored in *np.
+ * *np is NULL and sn is left as it is when the string can not be split. */
+static int
+str_node_split_last_char(StrNode* sn, OnigEncoding enc, Node** np)
 {
   const UChar *p;
-  Node* n = NULL_NODE;
+  Node* n;
 
+  *np = NULL_NODE;
   if (sn->end > sn->s) {
     p = onigenc_get_prev_char_head(enc, sn->s, sn->end, sn->end);
     if (p && p > sn->s) { /* can be split. */
       n = node_new_str(p, sn->end);
-      if (IS_NOT_NULL(n) && (sn->flag & NSTR_RAW) != 0)
+      CHECK_NULL_RETURN_MEMERR(n);
+      if ((sn->flag & NSTR_RAW) != 0)
 	NSTRING_SET_RAW(n);
       sn->end = (UChar* )p;
+      *np = n;
     }
   }
-  return n;
+  return 0;
 }
 
 static int
@@ -5417,6 +5422,15 @@ static const char* const ReduceQStr[] = {
   "", "", "*", "*?", "??", "+ and ??", "+? and ?"
 };
 
+/* Returns:
+ *   0: qnode took the target over. The target is either below qnode or it
+ *      was released while reducing nested quantifiers, so the caller has to
+ *      replace its reference to the target with qnode.
+ *   1: qnode is not needed, the target is not changed.
+ *   2: the target is a string that keeps all but its last character, and
+ *      qnode owns a new node holding that last character.
+ *   negative: error, neither qnode nor the target is changed.
+ */
 static int
 set_quantifier(Node* qnode, Node* target, int group, ScanEnv* env)
 {
@@ -5432,7 +5446,9 @@ set_quantifier(Node* qnode, Node* target, int group, ScanEnv* env)
     if (! group) {
       StrNode* sn = NSTR(target);
       if (str_node_can_be_split(sn, env->enc)) {
-	Node* n = str_node_split_last_char(sn, env->enc);
+	Node* n;
+	int r = str_node_split_last_char(sn, env->enc, &n);
+	if (r != 0) return r;
 	if (IS_NOT_NULL(n)) {
 	  qn->target = n;
 	  return 2;
@@ -6167,6 +6183,7 @@ parse_exp(Node** np, OnigToken* tok, int term,
   case TK_EOT:
   end_of_token:
     *np = node_new_empty();
+    CHECK_NULL_RETURN_MEMERR(*np);
     return tok->type;
     break;
 
@@ -6447,8 +6464,10 @@ parse_exp(Node** np, OnigToken* tok, int term,
     if (IS_SYNTAX_BV(env->syntax, ONIG_SYN_CONTEXT_INDEP_REPEAT_OPS)) {
       if (IS_SYNTAX_BV(env->syntax, ONIG_SYN_CONTEXT_INVALID_REPEAT_OPS))
 	return ONIGERR_TARGET_OF_REPEAT_OPERATOR_NOT_SPECIFIED;
-      else
+      else {
 	*np = node_new_empty();
+	CHECK_NULL_RETURN_MEMERR(*np);
+      }
     }
     else {
       goto tk_byte;
@@ -6490,7 +6509,13 @@ parse_exp(Node** np, OnigToken* tok, int term,
 	Node* en;
 	en = node_new_enclose(ENCLOSE_STOP_BACKTRACK);
 	if (IS_NULL(en)) {
-	  onig_node_free(qn);
+	  /* When r == 0, qn took over the target (or released it in
+	   * onig_reduce_nested_quantifier()), so the caller gets qn in
+	   * place of the target and releases it from there. */
+	  if (r == 0)
+	    *targetp = qn;
+	  else
+	    onig_node_free(qn);
 	  return ONIGERR_MEMORY;
 	}
 	NENCLOSE(en)->target = qn;
@@ -6504,13 +6529,15 @@ parse_exp(Node** np, OnigToken* tok, int term,
 	onig_node_free(qn);
       }
       else if (r == 2) { /* split case: /abc+/ */
-	Node *tmp;
+	Node *tmp, *list;
 
-	*targetp = node_new_list(*targetp, NULL);
-	if (IS_NULL(*targetp)) {
+	/* *targetp keeps the string until the list that holds it exists */
+	list = node_new_list(*targetp, NULL);
+	if (IS_NULL(list)) {
 	  onig_node_free(qn);
 	  return ONIGERR_MEMORY;
 	}
+	*targetp = list;
 	tmp = NCDR(*targetp) = node_new_list(qn, NULL);
 	if (IS_NULL(tmp)) {
 	  onig_node_free(qn);
