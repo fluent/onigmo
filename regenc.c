@@ -54,7 +54,14 @@ onigenc_set_default_encoding(OnigEncoding enc)
 extern int
 onigenc_mbclen(const OnigUChar* p,const OnigUChar* e, OnigEncoding enc)
 {
-  int ret = ONIGENC_PRECISE_MBC_ENC_LEN(enc, p, e);
+  int ret;
+
+  /* There is no character at the end, so do not ask the encoding to read
+     one. Report one byte, as for a string terminator: callers that step
+     with this length always advance. */
+  if (p >= e) return 1;
+
+  ret = ONIGENC_PRECISE_MBC_ENC_LEN(enc, p, e);
   if (ONIGENC_MBCLEN_CHARFOUND_P(ret)) {
     ret = ONIGENC_MBCLEN_CHARFOUND_LEN(ret);
     if (ret > (int)(e - p)) ret = (int)(e - p); // just for case
@@ -69,7 +76,12 @@ onigenc_mbclen(const OnigUChar* p,const OnigUChar* e, OnigEncoding enc)
 extern int
 onigenc_mbclen_approximate(const OnigUChar* p,const OnigUChar* e, OnigEncoding enc)
 {
-  int ret = ONIGENC_PRECISE_MBC_ENC_LEN(enc, p, e);
+  int ret;
+
+  /* see onigenc_mbclen() */
+  if (p >= e) return 1;
+
+  ret = ONIGENC_PRECISE_MBC_ENC_LEN(enc, p, e);
   if (ONIGENC_MBCLEN_CHARFOUND_P(ret))
     return ONIGENC_MBCLEN_CHARFOUND_LEN(ret);
   else if (ONIGENC_MBCLEN_NEEDMORE_P(ret))
