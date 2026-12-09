@@ -1016,6 +1016,7 @@ scan_env_clear(ScanEnv* env)
   env->has_recursion       = 0;
 #endif
   env->parse_depth         = 0;
+  env->max_parse_depth     = 0;
   env->warnings_flag       = 0;
 }
 
@@ -6139,12 +6140,19 @@ parse_exp(Node** np, OnigToken* tok, int term,
   Node* qn;
   Node** targetp;
   unsigned int parse_depth;
+  unsigned int max_parse_depth;
 
   *np = NULL;
   if (tok->type == (enum TokenSyms )term)
     goto end_of_token;
 
+  /* env->max_parse_depth is the deepest level reached below the node that
+   * is being parsed. A quantifier is put above the node it repeats after
+   * that node has been parsed, so it has to be counted from there and not
+   * from the level of this expression. */
   parse_depth = env->parse_depth;
+  max_parse_depth = env->max_parse_depth;
+  env->max_parse_depth = parse_depth;
 
   switch (tok->type) {
   case TK_ALT:
@@ -6157,6 +6165,7 @@ parse_exp(Node** np, OnigToken* tok, int term,
   case TK_SUBEXP_OPEN:
     r = parse_enclose(np, tok, TK_SUBEXP_CLOSE, src, end, env);
     if (r < 0) return r;
+    parse_depth = env->max_parse_depth;
     if (r == 1) group = 1;
     else if (r == 2) { /* option only */
       Node* target;
@@ -6175,6 +6184,8 @@ parse_exp(Node** np, OnigToken* tok, int term,
 	return r;
       }
       NENCLOSE(*np)->target = target;
+      if (env->max_parse_depth < max_parse_depth)
+	env->max_parse_depth = max_parse_depth;
       return tok->type;
     }
     break;
@@ -6457,6 +6468,9 @@ parse_exp(Node** np, OnigToken* tok, int term,
 	return ONIGERR_TARGET_OF_REPEAT_OPERATOR_INVALID;
 
       parse_depth++;
+      /* a possessive quantifier is a quantifier inside an enclosure */
+      if (tok->u.repeat.possessive != 0)
+	parse_depth++;
       if (parse_depth > ParseDepthLimit)
 	return ONIGERR_PARSE_DEPTH_LIMIT_OVER;
 
@@ -6506,6 +6520,9 @@ parse_exp(Node** np, OnigToken* tok, int term,
     }
   }
 
+  if (parse_depth < max_parse_depth)
+    parse_depth = max_parse_depth;
+  env->max_parse_depth = parse_depth;
   return r;
 }
 
