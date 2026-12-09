@@ -301,6 +301,16 @@ if(ONIGMO_CTESTS)
   add_test(NAME test_subexp_error COMMAND test_subexp_error)
   target_link_libraries(test_subexp_error onigmo-static)
 
+  # The allocation functions are replaced at link time, which needs the
+  # --wrap option of the GNU and LLVM linkers.
+  if(ONIGMO_SYSTEM_LINUX)
+    add_executable(test_alloc_failure test_alloc_failure.c)
+    target_link_options(test_alloc_failure PRIVATE
+      "LINKER:--wrap=malloc,--wrap=calloc,--wrap=realloc")
+    add_test(NAME test_alloc_failure COMMAND test_alloc_failure)
+    target_link_libraries(test_alloc_failure onigmo-static)
+  endif()
+
   add_executable(testu testu.c)
   add_test(NAME testu COMMAND testu)
   target_link_libraries(testu onigmo-static)
