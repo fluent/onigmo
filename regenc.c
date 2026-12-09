@@ -964,9 +964,11 @@ onigenc_property_list_add_property(UChar* name, const OnigCodePoint* prop,
     if (ONIG_IS_NULL(*table)) return ONIGERR_MEMORY;
   }
 
+  r = onig_st_insert_strend(*table, name, name + strlen((char* )name),
+			    (hash_data_type )(*pnum + 1 + ONIGENC_MAX_STD_CTYPE));
+  if (r < 0) return ONIGERR_MEMORY;
+
   *pnum = *pnum + 1;
-  onig_st_insert_strend(*table, name, name + strlen((char* )name),
-			(hash_data_type )(*pnum + ONIGENC_MAX_STD_CTYPE));
   return 0;
 }
 #endif
