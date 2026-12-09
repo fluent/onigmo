@@ -5782,8 +5782,12 @@ create_property_node(Node **np, ScanEnv* env, const char* propname)
   if (IS_NULL(*np)) return ONIGERR_MEMORY;
   cc = NCCLASS(*np);
   r = add_property_to_cc(cc, propname, 0, env);
-  if (r != 0)
+  if (r != 0) {
+    /* *np is a slot of the caller's node array, which is released again
+     * on error */
     onig_node_free(*np);
+    *np = NULL_NODE;
+  }
   return r;
 }
 
@@ -6080,6 +6084,7 @@ node_extended_grapheme_cluster(Node** np, ScanEnv* env)
   tmp = node_new_enclose(ENCLOSE_STOP_BACKTRACK);
   if (IS_NULL(tmp)) goto err;
   NENCLOSE(tmp)->target = top_alt;
+  top_alt = NULL; /* owned by tmp now */
   np1 = tmp;
 
 #ifdef USE_UNICODE_PROPERTIES
@@ -6100,9 +6105,12 @@ node_extended_grapheme_cluster(Node** np, ScanEnv* env)
 
  err:
   onig_node_free(np1);
+  onig_node_free(top_alt);
   for (i=0; i<NODE_COMMON_SIZE; i++)
     onig_node_free(node_common[i]);
-  return (r == 0) ? ONIGERR_MEMORY : r;
+  /* r can still hold a byte count from ONIGENC_CODE_TO_MBC() when an
+   * allocation failed after it */
+  return (r < 0) ? r : ONIGERR_MEMORY;
 }
 #undef R_ERR
 
