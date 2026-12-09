@@ -293,6 +293,10 @@ if(ONIGMO_CTESTS)
   add_test(NAME testp COMMAND testp)
   target_link_libraries(testp onigmo-static)
 
+  add_executable(test_subexp_error test_subexp_error.c)
+  add_test(NAME test_subexp_error COMMAND test_subexp_error)
+  target_link_libraries(test_subexp_error onigmo-static)
+
   add_executable(testu testu.c)
   add_test(NAME testu COMMAND testu)
   target_link_libraries(testu onigmo-static)
