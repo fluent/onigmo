@@ -278,6 +278,15 @@ if(ONIGMO_CTESTS)
   target_link_libraries(test_quantifier_expand_size onigmo-static)
   add_test(NAME test_quantifier_expand_size COMMAND test_quantifier_expand_size)
   set_tests_properties(test_quantifier_expand_size PROPERTIES TIMEOUT 60)
+  # The allocation functions are replaced at link time, which needs the
+  # --wrap option of the GNU and LLVM linkers.
+  if(ONIGMO_SYSTEM_LINUX)
+    add_executable(test_compile_alloc_failure test_compile_alloc_failure.c)
+    target_link_options(test_compile_alloc_failure PRIVATE
+      "LINKER:--wrap=malloc,--wrap=calloc,--wrap=realloc,--wrap=onig_parse_make_tree")
+    target_link_libraries(test_compile_alloc_failure onigmo-static)
+    add_test(NAME test_compile_alloc_failure COMMAND test_compile_alloc_failure)
+  endif()
   enable_testing()
   if(ONIGMO_SYSTEM_WINDOWS)
     add_executable(testc win32/testc.c)
