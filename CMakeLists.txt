@@ -301,6 +301,10 @@ if(ONIGMO_CTESTS)
   add_test(NAME testu COMMAND testu)
   target_link_libraries(testu onigmo-static)
 
+  add_executable(test_cclass_error test_cclass_error.c)
+  add_test(NAME test_cclass_error COMMAND test_cclass_error)
+  target_link_libraries(test_cclass_error onigmo-static)
+
   add_executable(test_enc_utf8 test_enc_utf8.c)
   add_test(NAME test_enc_utf8 COMMAND test_enc_utf8)
   target_link_libraries(test_enc_utf8 onigmo-static)
