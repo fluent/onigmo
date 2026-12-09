@@ -301,6 +301,10 @@ if(ONIGMO_CTESTS)
   add_test(NAME test_enc_utf8 COMMAND test_enc_utf8)
   target_link_libraries(test_enc_utf8 onigmo-static)
 
+  add_executable(test_group_bit_status test_group_bit_status.c)
+  add_test(NAME test_group_bit_status COMMAND test_group_bit_status)
+  target_link_libraries(test_group_bit_status onigmo-static)
+
   add_executable(test_repeat_id_overflow test_repeat_id_overflow.c)
   add_test(NAME test_repeat_id_overflow COMMAND test_repeat_id_overflow)
   target_link_libraries(test_repeat_id_overflow onigmo-static)
