@@ -5326,9 +5326,15 @@ parse_enclose(Node** np, OnigToken* tok, int term, UChar** src, UChar* end,
 	    }
 	    r = parse_subexp(&target, tok, term, &p, end, env);
 	    env->option = prev;
-	    if (r < 0) return r;
+	    if (r < 0) {
+	      onig_node_free(target);
+	      return r;
+	    }
 	    *np = node_new_option(option);
-	    CHECK_NULL_RETURN_MEMERR(*np);
+	    if (IS_NULL(*np)) {
+	      onig_node_free(target);
+	      return ONIGERR_MEMORY;
+	    }
 	    NENCLOSE(*np)->target = target;
 	    *src = p;
 	    return 0;
@@ -6528,6 +6534,10 @@ parse_branch(Node** top, OnigToken* tok, int term,
   }
   else {
     *top  = node_new_list(node, NULL);
+    if (IS_NULL(*top)) {
+      onig_node_free(node);
+      return ONIGERR_MEMORY;
+    }
     headp = &(NCDR(*top));
     while (r != TK_EOT && r != term && r != TK_ALT) {
       r = parse_exp(&node, tok, term, src, end, env);
@@ -6543,6 +6553,11 @@ parse_branch(Node** top, OnigToken* tok, int term,
       }
       else {
 	*headp = node_new_list(node, NULL);
+	if (IS_NULL(*headp)) {
+	  /* *top is freed by the caller; node is not linked into it yet */
+	  onig_node_free(node);
+	  return ONIGERR_MEMORY;
+	}
 	headp = &(NCDR(*headp));
       }
     }
@@ -6557,8 +6572,10 @@ parse_subexp(Node** top, OnigToken* tok, int term,
 	     UChar** src, UChar* end, ScanEnv* env)
 {
   int r;
-  Node *node, **headp;
+  Node *node, *topnode, **headp;
 
+  /* On failure everything that was parsed is released here and *top stays
+   * NULL, so that no caller has to know how far the parsing went. */
   *top = NULL;
   env->parse_depth++;
   if (env->parse_depth > ParseDepthLimit)
@@ -6573,23 +6590,40 @@ parse_subexp(Node** top, OnigToken* tok, int term,
     *top = node;
   }
   else if (r == TK_ALT) {
-    *top  = onig_node_new_alt(node, NULL);
-    headp = &(NCDR(*top));
+    topnode = onig_node_new_alt(node, NULL);
+    if (IS_NULL(topnode)) {
+      onig_node_free(node);
+      return ONIGERR_MEMORY;
+    }
+    headp = &(NCDR(topnode));
     while (r == TK_ALT) {
       r = fetch_token(tok, src, end, env);
-      if (r < 0) return r;
+      if (r < 0) {
+	onig_node_free(topnode);
+	return r;
+      }
       r = parse_branch(&node, tok, term, src, end, env);
       if (r < 0) {
+	/* the failed branch is not linked into topnode yet */
 	onig_node_free(node);
+	onig_node_free(topnode);
 	return r;
       }
 
       *headp = onig_node_new_alt(node, NULL);
+      if (IS_NULL(*headp)) {
+	onig_node_free(node);
+	onig_node_free(topnode);
+	return ONIGERR_MEMORY;
+      }
       headp = &(NCDR(*headp));
     }
 
-    if (tok->type != (enum TokenSyms )term)
+    if (tok->type != (enum TokenSyms )term) {
+      onig_node_free(topnode);
       goto err;
+    }
+    *top = topnode;
   }
   else {
     onig_node_free(node);
