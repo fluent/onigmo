@@ -3637,6 +3637,7 @@ expand_case_fold_string_alt(int item_num, OnigCaseFoldCodeItem items[],
 
  mem_err:
   onig_node_free(*rnode);
+  *rnode = NULL_NODE;
 
   return ONIGERR_MEMORY;
 }
@@ -3684,10 +3685,7 @@ expand_case_fold_string(Node* node, regex_t* reg, int state)
 	if (IS_NULL(root) && IS_NOT_NULL(prev_node)) {
           onig_node_free(top_root);
 	  top_root = root = onig_node_list_add(NULL_NODE, prev_node);
-	  if (IS_NULL(root)) {
-	    onig_node_free(prev_node);
-	    goto mem_err;
-	  }
+	  if (IS_NULL(root)) goto mem_err;
 	}
 
 	prev_node = snode = onig_node_new_str(NULL, NULL);
@@ -3709,17 +3707,13 @@ expand_case_fold_string(Node* node, regex_t* reg, int state)
 
       if (IS_NOT_NULL(snode)) {
 	r = update_string_node_case_fold(reg, snode);
-	if (r == 0) {
-	  NSTRING_SET_AMBIG(snode);
-	}
+	if (r != 0) goto err;
+	NSTRING_SET_AMBIG(snode);
       }
       if (IS_NULL(root) && IS_NOT_NULL(prev_node)) {
         onig_node_free(top_root);
 	top_root = root = onig_node_list_add(NULL_NODE, prev_node);
-	if (IS_NULL(root)) {
-	  onig_node_free(prev_node);
-	  goto mem_err;
-	}
+	if (IS_NULL(root)) goto mem_err;
       }
 
       r = expand_case_fold_string_alt(n, items, p, len, end, reg, &prev_node);
@@ -3753,23 +3747,21 @@ expand_case_fold_string(Node* node, regex_t* reg, int state)
   }
   if (IS_NOT_NULL(snode)) {
     r = update_string_node_case_fold(reg, snode);
-    if (r == 0) {
-      NSTRING_SET_AMBIG(snode);
-    }
+    if (r != 0) goto err;
+    NSTRING_SET_AMBIG(snode);
   }
 
   if (p < end) {
     Node *srem;
 
     r = expand_case_fold_make_rem_string(&srem, p, end, reg);
-    if (r != 0) goto mem_err;
+    if (r != 0) goto err;
 
     if (IS_NOT_NULL(prev_node) && IS_NULL(root)) {
       onig_node_free(top_root);
       top_root = root = onig_node_list_add(NULL_NODE, prev_node);
       if (IS_NULL(root)) {
 	onig_node_free(srem);
-	onig_node_free(prev_node);
 	goto mem_err;
       }
     }
@@ -3795,6 +3787,9 @@ expand_case_fold_string(Node* node, regex_t* reg, int state)
   r = ONIGERR_MEMORY;
 
  err:
+  /* While there is no list, prev_node is the only node made so far and
+     nothing else refers to it. */
+  if (IS_NULL(top_root)) top_root = prev_node;
   onig_node_free(top_root);
   return r;
 }
