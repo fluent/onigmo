@@ -308,6 +308,10 @@ if(ONIGMO_CTESTS)
   add_executable(test_repeat_id_overflow test_repeat_id_overflow.c)
   add_test(NAME test_repeat_id_overflow COMMAND test_repeat_id_overflow)
   target_link_libraries(test_repeat_id_overflow onigmo-static)
+
+  add_executable(test_optimize_exact_len test_optimize_exact_len.c)
+  add_test(NAME test_optimize_exact_len COMMAND test_optimize_exact_len)
+  target_link_libraries(test_optimize_exact_len onigmo-static)
 endif()
 
 if(ONIGMO_CTESTS_SAMPLE)
