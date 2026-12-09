@@ -95,7 +95,7 @@
 
 #define INIT_MATCH_STACK_SIZE                     160
 #define DEFAULT_MATCH_STACK_LIMIT_SIZE              0 /* unlimited */
-#define DEFAULT_PARSE_DEPTH_LIMIT                4096
+#define DEFAULT_PARSE_DEPTH_LIMIT                 256
 
 #define OPT_EXACT_MAXLEN   24	/* This must be smaller than ONIG_CHAR_TABLE_SIZE. */
 
