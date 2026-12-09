@@ -5644,7 +5644,10 @@ i_apply_case_fold(OnigCodePoint from, OnigCodePoint to[],
       }
 
       *(iarg->ptail) = onig_node_new_alt(snode, NULL_NODE);
-      CHECK_NULL_RETURN_MEMERR(*(iarg->ptail));
+      if (IS_NULL(*(iarg->ptail))) {
+	onig_node_free(snode);
+	return ONIGERR_MEMORY;
+      }
       iarg->ptail = &(NCDR((*(iarg->ptail))));
     }
   }
