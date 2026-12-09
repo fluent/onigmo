@@ -2139,6 +2139,11 @@ unset_addr_list_fix(UnsetAddrList* uslist, regex_t* reg)
     addr = en->call_addr;
     offset = uslist->us[i].offset;
 
+    /* the address slot was reserved by compile_call() inside the program */
+    if (offset < 0 || (unsigned int )offset > reg->used ||
+	reg->used - (unsigned int )offset < (unsigned int )SIZE_ABSADDR)
+      return ONIGERR_PARSER_BUG;
+
     BBUF_WRITE(reg, offset, &addr, SIZE_ABSADDR);
   }
   return 0;
