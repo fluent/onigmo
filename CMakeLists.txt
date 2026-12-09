@@ -284,6 +284,10 @@ if(ONIGMO_CTESTS)
   add_test(NAME testc COMMAND testc)
   target_link_libraries(testc onigmo-static)
 
+  add_executable(test_parse_depth test_parse_depth.c)
+  add_test(NAME test_parse_depth COMMAND test_parse_depth)
+  target_link_libraries(test_parse_depth onigmo-static)
+
   if(ONIGMO_SYSTEM_WINDOWS)
     add_executable(testp win32/testc.c)
   else()
